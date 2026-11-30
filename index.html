@@ -85,7 +85,7 @@
             </div>
             <div class="texture-stage">
               <div class="texture-label"><span>SKIN TEXTURE</span><span>64 × 64</span></div>
-              <div class="texture-scroll"><canvas id="textureCanvas" width="512" height="512" aria-label="Editable 64 by 64 skin texture"></canvas></div>
+              <div class="texture-scroll"><canvas id="textureCanvas" width="64" height="64" aria-label="Editable 64 by 64 skin texture"></canvas></div>
               <div class="texture-hint">Select a tool and click a pixel to edit</div>
             </div>
             <div class="color-section">
@@ -111,10 +111,11 @@
         </div>
         <div class="gallery-toolbar">
           <label class="search-box"><span>⌕</span><input id="searchInput" placeholder="Search skins..." autocomplete="off"><kbd>/</kbd></label>
-          <div class="filter-tabs"><button class="filter active" data-filter="all">All skins</button><button class="filter" data-filter="adventure">Adventure</button><button class="filter" data-filter="fantasy">Fantasy</button><button class="filter" data-filter="casual">Casual</button></div>
+          <div class="filter-tabs"><button class="filter active" data-filter="all">All skins</button><button class="filter" data-filter="characters">Characters</button><button class="filter" data-filter="creatures">Creatures</button><button class="filter" data-filter="girls">Girls</button><button class="filter" data-filter="boys">Boys</button></div><select id="catalogueSort" class="catalogue-sort" aria-label="Sort skins"><option value="popular">Popular</option><option value="new">Newest</option><option value="downloads">Most downloaded</option></select>
         </div>
-        <div class="gallery-meta"><span id="galleryCount">12 skins</span><span>COMMUNITY PICKS <b>✦</b></span></div>
-        <div id="galleryGrid" class="gallery-grid"></div>
+        <div class="gallery-meta"><span id="galleryCount">Loading skins…</span><span id="catalogueStatus">Live catalogue · Mosaicary</span></div>
+        <div class="catalogue-credit">Skins remain credited to their creators. <a href="https://mosaicary.com" target="_blank" rel="noreferrer">Mosaicary catalogue ↗</a></div>
+        <div id="galleryGrid" class="gallery-grid"></div><div class="load-more-wrap"><button id="loadMoreSkins" class="secondary-button">Load more skins ↓</button></div>
       </section>
     </main>
   </div>
