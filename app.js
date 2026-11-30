@@ -123,23 +123,94 @@
     rect(4,32,4,12,sk);rect(8,32,4,12,sk);rect(12,32,4,12,sk);rect(44,32,4,12,sk);rect(48,32,4,12,sk);rect(52,32,4,12,sk);rect(4,52,4,12,[35,39,49,255]);rect(8,52,4,12,[35,39,49,255]);rect(20,52,4,12,[35,39,49,255]);rect(24,52,4,12,[35,39,49,255]);
     activeName=skin.name;$('skinName').textContent=skin.name;drawTexture();switchPage('editor');toast(skin.name+' loaded into the editor');
   }
-  function renderGallery(){
-    const grid=$('galleryGrid');grid.innerHTML='';const filtered=demoSkins.filter(s=>(activeFilter==='all'||s.cat===activeFilter)&&s.name.toLowerCase().includes(searchTerm));
-    $('galleryCount').textContent=filtered.length+' skin'+(filtered.length===1?'':'s');
+  let cataloguePage=1, catalogueHasMore=true, catalogueLoading=false, catalogueItems=[];
+  const catalogueBase='https://mosaicary.com';
+  function makeCatalogueUrl(){
+    const u=new URL('/api/skins',catalogueBase);
+    u.searchParams.set('size','64');u.searchParams.set('source','published');
+    u.searchParams.set('sort',$('catalogueSort')?.value||'popular');
+    u.searchParams.set('page',String(cataloguePage));u.searchParams.set('per','24');
+    if(searchTerm)u.searchParams.set('q',searchTerm);
+    if(['characters','creatures','girls','boys'].includes(activeFilter))u.searchParams.set('category',activeFilter);
+    return u;
+  }
+  function safeImageUrl(value){if(!value)return '';try{return new URL(value,catalogueBase).href}catch{return ''}}
+  function renderRemoteCards(items,append=false){
+    const grid=$('galleryGrid');if(!append)grid.innerHTML='';
+    items.forEach(s=>{
+      const card=document.createElement('article');card.className='skin-card remote-skin-card';
+      const art=document.createElement('div');art.className='skin-art remote-skin-art';
+      const image=document.createElement('img');image.loading='lazy';image.alt=(s.name||'Minecraft skin')+' preview';image.src=safeImageUrl(s.render||s.preview||s.front||s.png);
+      image.onerror=()=>{image.style.display='none';art.classList.add('no-skin-image')};art.appendChild(image);
+      const info=document.createElement('div');info.className='skin-card-info';
+      const name=document.createElement('strong');name.textContent=s.name||'Untitled skin';
+      const author=document.createElement('small');author.textContent='by '+(s.author||'Community creator');
+      const bottom=document.createElement('div');bottom.className='card-bottom';
+      const tag=document.createElement('span');tag.className='tag';tag.textContent=s.category||'community';
+      const use=document.createElement('span');use.className='use-link';use.textContent='USE SKIN ↗';
+      bottom.append(tag,use);info.append(name,author,bottom);card.append(art,info);
+      card.addEventListener('click',()=>loadRemoteSkin(s));grid.appendChild(card);
+    });
+  }
+  async function loadRemoteSkin(s){
+    const id=s.id;if(!id){toast('This skin has no catalogue ID');return}
+    try{
+      const url=new URL('/api/skins/'+encodeURIComponent(id)+'.png',catalogueBase);url.searchParams.set('for','view');
+      const response=await fetch(url);if(!response.ok)throw new Error('Skin download failed');
+      const blob=await response.blob();const file=new File([blob],(s.name||'community-skin')+'.png',{type:'image/png'});
+      importFile(file);activeName=s.name||'Community skin';$('skinName').textContent=activeName;
+      const licence=s.license?' · '+s.license:'';
+      toast('Skin loaded · credit: '+(s.author||'original creator')+licence);
+    }catch(e){console.warn(e);if(s.page)window.open(s.page,'_blank','noopener');toast('Could not import this skin. Open its creator page instead.')}
+  }
+  async function renderGallery(reset=true){
+    if(catalogueLoading)return;
+    if(reset){cataloguePage=1;catalogueHasMore=true;catalogueItems=[];$('galleryGrid').innerHTML='<div class="loading-state">Loading community skins…</div>'}
+    if(!catalogueHasMore)return;
+    catalogueLoading=true;
+    try{
+      const response=await fetch(makeCatalogueUrl());if(!response.ok)throw new Error('Catalogue request failed: '+response.status);
+      const payload=await response.json();
+      const items=Array.isArray(payload)?payload:(payload.skins||payload.results||payload.data||[]);
+      catalogueItems=reset?items:catalogueItems.concat(items);
+      catalogueHasMore=items.length>=24;cataloguePage++;
+      renderRemoteCards(items,!reset);
+      $('galleryCount').textContent=catalogueItems.length+' community skins';
+      $('loadMoreSkins').classList.toggle('hidden',!catalogueHasMore);
+      $('catalogueStatus').textContent='Live catalogue · Mosaicary';
+      if(!items.length&&reset)$('galleryGrid').innerHTML='<div class="empty-state">No skins found. Try a different search or category.</div>';
+    }catch(e){
+      console.warn('Mosaicary catalogue unavailable',e);
+      catalogueHasMore=false;$('loadMoreSkins').classList.add('hidden');
+      $('catalogueStatus').textContent='Catalogue unavailable · showing local examples';
+      const filtered=demoSkins.filter(s=>(activeFilter==='all'||s.cat===activeFilter)&&s.name.toLowerCase().includes(searchTerm));
+      if(reset){$('galleryGrid').innerHTML='';renderDemoCards(filtered)}
+      $('galleryCount').textContent=filtered.length+' demo skins';
+      if(reset)toast('Live catalogue is temporarily unavailable');
+    }finally{catalogueLoading=false}
+  }
+  function renderDemoCards(filtered){
+    const grid=$('galleryGrid');
     if(!filtered.length){grid.innerHTML='<div class="empty-state">No skins found. Try another search.</div>';return}
     filtered.forEach(s=>{
-      const card=document.createElement('article');card.className='skin-card';card.innerHTML=`<div class="skin-art" style="background:${s.bg}"><div class="skin-figure" style="--skin:${s.skin};--shirt:${s.shirt};--pants:${s.pants}"><div class="s-head"></div><div class="s-body"></div><div class="s-arm"></div><div class="s-leg"></div></div></div><div class="skin-card-info"><strong>${s.name}</strong><small>CursorMC collection</small><div class="card-bottom"><span class="tag">${s.cat}</span><span class="use-link">USE SKIN ↗</span></div></div>`;
-      card.addEventListener('click',()=>loadDemo(s));grid.appendChild(card);
+      const card=document.createElement('article');card.className='skin-card';
+      const art=document.createElement('div');art.className='skin-art';art.style.background=s.bg;
+      const figure=document.createElement('div');figure.className='skin-figure';figure.style.cssText='--skin:'+s.skin+';--shirt:'+s.shirt+';--pants:'+s.pants;
+      ['s-head','s-body','s-arm','s-leg'].forEach(cls=>{const part=document.createElement('div');part.className=cls;figure.appendChild(part)});
+      art.appendChild(figure);const info=document.createElement('div');info.className='skin-card-info';
+      const name=document.createElement('strong');name.textContent=s.name;const author=document.createElement('small');author.textContent='CursorMC demo design';
+      const bottom=document.createElement('div');bottom.className='card-bottom';const tag=document.createElement('span');tag.className='tag';tag.textContent=s.cat;
+      const use=document.createElement('span');use.className='use-link';use.textContent='USE SKIN ↗';bottom.append(tag,use);info.append(name,author,bottom);card.append(art,info);card.addEventListener('click',()=>loadDemo(s));grid.appendChild(card);
     });
   }
   document.querySelectorAll('.nav-item[data-page]').forEach(b=>b.addEventListener('click',()=>switchPage(b.dataset.page)));
   function switchPage(page){$('editorPage').classList.toggle('active',page==='editor');$('galleryPage').classList.toggle('active',page==='gallery');document.querySelectorAll('.nav-item[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('breadcrumbCurrent').textContent=page==='editor'?'Skin Editor':'Skin Gallery';if(page==='gallery')renderGallery()}
-  document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{activeFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderGallery()}));
-  $('searchInput').addEventListener('input',e=>{searchTerm=e.target.value.toLowerCase().trim();renderGallery()});
+  document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{activeFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderGallery(true)}));
+  let searchDebounce; $('searchInput').addEventListener('input',e=>{searchTerm=e.target.value.toLowerCase().trim();clearTimeout(searchDebounce);searchDebounce=setTimeout(()=>renderGallery(true),280)});\n  $('catalogueSort').addEventListener('change',()=>renderGallery(true));\n  $('loadMoreSkins').addEventListener('click',()=>renderGallery(false));
   document.addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();switchPage('gallery');$('searchInput').focus()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undoBtn').click()}});
   $('helpBtn').addEventListener('click',()=>$('helpModal').classList.remove('hidden'));$('closeHelp').addEventListener('click',()=>$('helpModal').classList.add('hidden'));$('startEditing').addEventListener('click',()=>$('helpModal').classList.add('hidden'));
   $('helpModal').addEventListener('click',e=>{if(e.target===$('helpModal'))$('helpModal').classList.add('hidden')});
   $('dismissTip').addEventListener('click',()=>document.querySelector('.bottom-note').remove());
-  buildPalette();seedSkin();updateHistoryButtons();renderGallery();
+  buildPalette();seedSkin();updateHistoryButtons();renderGallery(true);
   window.addEventListener('load',initViewer);
 })();
