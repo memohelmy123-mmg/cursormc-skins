@@ -171,7 +171,7 @@
     try{
       const response=await fetch(makeCatalogueUrl());if(!response.ok)throw new Error('Catalogue request failed: '+response.status);
       const payload=await response.json();
-      const items=Array.isArray(payload)?payload:(payload.skins||payload.results||payload.data||[]);
+      const items=Array.isArray(payload)?payload:(payload.skins||payload.results||payload.items||payload.data||[]);
       catalogueItems=reset?items:catalogueItems.concat(items);
       catalogueHasMore=items.length>=24;cataloguePage++;
       renderRemoteCards(items,!reset);
